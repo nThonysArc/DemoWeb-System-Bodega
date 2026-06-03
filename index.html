@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Bodega Demo — Sistema de Gestión</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css"/>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo"><i class="ti ti-building-store"></i></div>
+    <div class="login-title">Bodega Demo</div>
+    <div class="login-sub">Sistema de gestión integral</div>
+    <div class="input-group">
+      <label>Usuario</label>
+      <input id="loginUser" placeholder="usuario" value="admin" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <div class="input-group">
+      <label>Contraseña</label>
+      <input id="loginPass" type="password" placeholder="••••" value="1234" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:10px;" onclick="doLogin()">
+      <i class="ti ti-login"></i> Iniciar sesión
+    </button>
+    <div class="error-msg hidden" id="loginErr"><i class="ti ti-alert-circle"></i> Usuario o contraseña incorrectos</div>
+    <div class="hint">Demo: usuario <strong>admin</strong> · contraseña <strong>1234</strong></div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="mainApp">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-title"><i class="ti ti-building-store"></i> Bodeguita</div>
+      <div class="sidebar-sub">Demo</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Principal</div>
+      <div class="nav-item active" onclick="showPage('dashboard',this)"><i class="ti ti-layout-dashboard"></i> Dashboard</div>
+      <div class="nav-item" onclick="showPage('ventas',this)"><i class="ti ti-cash-register"></i> Nueva venta</div>
+      <div class="nav-label">Almacén</div>
+      <div class="nav-item" onclick="showPage('inventario',this)"><i class="ti ti-package"></i> Inventario</div>
+      <div class="nav-item" onclick="showPage('stock',this)"><i class="ti ti-stack"></i> Control de stock</div>
+      <div class="nav-label">Análisis</div>
+      <div class="nav-item" onclick="showPage('reportes',this)"><i class="ti ti-chart-bar"></i> Reportes</div>
+      <div class="nav-label">Crédito</div>
+      <div class="nav-item" onclick="showPage('fiados',this)"><i class="ti ti-users"></i> Fiados</div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar">A</div>
+        <div><div class="user-name">Admin</div><div class="user-role">Administrador</div></div>
+      </div>
+      <button class="btn btn-sm" style="width:100%;justify-content:center;" onclick="doLogout()">
+        <i class="ti ti-logout"></i> Cerrar sesión
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="pageTitle">Dashboard</div>
+      <div class="topbar-date" id="pageDate"></div>
+    </div>
+    <div class="content">
+
+      <!-- ===== DASHBOARD ===== -->
+      <div id="page-dashboard">
+        <div class="four-col metric-grid">
+          <div class="metric">
+            <i class="ti ti-cash metric-icon"></i>
+            <div class="metric-label">Ventas hoy</div>
+            <div class="metric-value c-green" id="metVentasHoy">S/ 0.00</div>
+          </div>
+          <div class="metric">
+            <i class="ti ti-package metric-icon"></i>
+            <div class="metric-label">Productos</div>
+            <div class="metric-value c-purple" id="metProductos">0</div>
+          </div>
+          <div class="metric">
+            <i class="ti ti-users metric-icon"></i>
+            <div class="metric-label">Fiados pendientes</div>
+            <div class="metric-value c-red" id="metFiados">S/ 0.00</div>
+          </div>
+          <div class="metric">
+            <i class="ti ti-alert-triangle metric-icon"></i>
+            <div class="metric-label">Stock crítico</div>
+            <div class="metric-value c-amber" id="metCritico">0</div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-title">Ventas — últimos 7 días</div>
+            <div class="chart-wrap" id="dashChart"></div>
+          </div>
+          <div class="card" style="padding:0;">
+            <div style="padding:18px 18px 0;"><div class="card-title">Últimas transacciones</div></div>
+            <table>
+              <thead><tr><th>Producto</th><th>Cant.</th><th>Total</th></tr></thead>
+              <tbody id="dashVentas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== NUEVA VENTA ===== -->
+      <div id="page-ventas" class="hidden">
+        <div class="two-col">
+          <div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="flex-between" style="margin-bottom:14px;">
+                <div class="card-title" style="margin:0;">Catálogo de Productos</div>
+                <button class="btn btn-sm" id="btnFiar" onclick="toggleFiadoVenta()"><i class="ti ti-user"></i> Fiar venta</button>
+              </div>
+              
+              <!-- Buscador de catálogo -->
+              <div class="search-wrap">
+                <i class="ti ti-search search-icon"></i>
+                <input type="text" id="buscadorProductos" class="search-input" placeholder="Buscar por nombre o categoría..." oninput="filtrarCatalogo()"/>
+              </div>
+
+              <!-- Catálogo Dinámico -->
+              <div class="catalogo-wrap" id="vCatalogo"></div>
+            </div>
+            
+            <div class="card hidden" id="fiadoPanel">
+              <div class="card-title" style="color:#B5302A;"><i class="ti ti-user-check"></i> Venta a fiado</div>
+              <div class="input-group">
+                <label>Cliente</label>
+                <select id="vCliente"></select>
+              </div>
+              <div style="font-size:12px;color:var(--text3);">La venta se registrará en la cuenta del cliente.</div>
+            </div>
+          </div>
+          
+          <div class="card">
+            <div class="card-title">Ticket actual</div>
+            <div id="ticketEmpty" class="empty-state" style="padding:20px;">
+              <i class="ti ti-receipt" style="font-size:28px;color:var(--border2);display:block;margin-bottom:8px;"></i>
+              <div style="font-size:12px;">Agrega productos para comenzar</div>
+            </div>
+            <table id="ticketTable" class="hidden">
+              <thead><tr><th>Producto</th><th>Cant.</th><th>P.U.</th><th>Total</th><th></th></tr></thead>
+              <tbody id="ticketRows"></tbody>
+            </table>
+            <div class="ticket-total hidden" id="ticketTotal">Total: S/ 0.00</div>
+            <div class="flex-row" style="margin-top:14px;justify-content:flex-end;" id="ticketActions">
+              <button class="btn btn-sm" onclick="limpiarTicket()"><i class="ti ti-x"></i> Cancelar</button>
+              <button class="btn btn-primary btn-sm" onclick="confirmarVenta()"><i class="ti ti-check"></i> Confirmar venta</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== INVENTARIO ===== -->
+      <div id="page-inventario" class="hidden">
+        <div class="flex-between" style="margin-bottom:16px;">
+          <div style="font-size:13px;color:var(--text2);" id="invCount"></div>
+          <button class="btn btn-primary" onclick="openModalProducto()"><i class="ti ti-plus"></i> Nuevo producto</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Nombre</th><th>Categoría</th><th>P. Venta</th><th>Costo</th><th>Margen</th><th>Stock</th><th>Acciones</th></tr>
+            </thead>
+            <tbody id="inventarioTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== STOCK ===== -->
+      <div id="page-stock" class="hidden">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+          <span class="badge badge-red"><i class="ti ti-alert-triangle" style="font-size:11px;"></i> Crítico ≤ 5</span>
+          <span class="badge badge-amber">Bajo ≤ 15</span>
+          <span class="badge badge-green">Normal</span>
+        </div>
+        <div id="stockCards" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;"></div>
+      </div>
+
+      <!-- ===== REPORTES ===== -->
+      <div id="page-reportes" class="hidden">
+        <div class="tabs">
+          <div class="tab active" onclick="showReporte('dia',this)">Hoy</div>
+          <div class="tab" onclick="showReporte('semana',this)">Esta semana</div>
+          <div class="tab" onclick="showReporte('mes',this)">Este mes</div>
+        </div>
+        <div class="three-col metric-grid">
+          <div class="metric">
+            <div class="metric-label">Total ventas</div>
+            <div class="metric-value c-green" id="rTotal">S/ 0.00</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Transacciones</div>
+            <div class="metric-value c-purple" id="rTrans">0</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Ticket promedio</div>
+            <div class="metric-value c-amber" id="rProm">S/ 0.00</div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-title" id="rChartTitle">Ventas por hora</div>
+            <div class="chart-wrap" id="reporteChart"></div>
+          </div>
+          <div class="card" style="padding:0;">
+            <div style="padding:18px 18px 0;"><div class="card-title">Top productos</div></div>
+            <table>
+              <thead><tr><th>Producto</th><th>Cant.</th><th>Total</th></tr></thead>
+              <tbody id="rTopProductos"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px;padding:0;">
+          <div style="padding:18px 18px 0;"><div class="card-title">Detalle de ventas</div></div>
+          <table>
+            <thead><tr><th>Fecha</th><th>Producto</th><th>Cantidad</th><th>Total</th><th>Tipo</th></tr></thead>
+            <tbody id="rDetalle"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== FIADOS ===== -->
+      <div id="page-fiados" class="hidden">
+        <!-- Lista -->
+        <div id="fiadosList">
+          <div class="flex-between" style="margin-bottom:16px;">
+            <div style="font-size:13px;color:var(--text2);" id="fiadosResumen"></div>
+            <button class="btn btn-primary" onclick="openModalCliente()"><i class="ti ti-user-plus"></i> Nuevo cliente</button>
+          </div>
+          <div id="fiadosCards"></div>
+        </div>
+        <!-- Detalle -->
+        <div id="fiadoDetalle" class="hidden">
+          <div style="margin-bottom:16px;">
+            <button class="btn btn-sm" onclick="cerrarDetalle()"><i class="ti ti-arrow-left"></i> Volver a fiados</button>
+          </div>
+          <div class="two-col">
+            <div>
+              <div class="card" style="margin-bottom:14px;">
+                <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;">
+                  <div class="avatar" id="dAvatar" style="width:48px;height:48px;font-size:16px;"></div>
+                  <div>
+                    <div style="font-size:16px;font-weight:600;" id="dNombre"></div>
+                    <div style="font-size:12px;color:var(--text2);" id="dContacto"></div>
+                  </div>
+                </div>
+                <div style="background:var(--red-bg);border-radius:var(--radius);padding:12px;text-align:center;">
+                  <div style="font-size:11px;color:var(--red);font-weight:600;margin-bottom:4px;">DEUDA TOTAL</div>
+                  <div style="font-size:28px;font-weight:700;color:var(--red);" id="dDeuda"></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-title">Registrar abono</div>
+                <div class="input-group">
+                  <label>Monto (S/)</label>
+                  <input type="number" id="abonoMonto" min="0.10" step="0.10" placeholder="0.00"/>
+                </div>
+                <div class="input-group">
+                  <label>Nota (opcional)</label>
+                  <input id="abonoNota" placeholder="Ej: Pago parcial en efectivo"/>
+                </div>
+                <button class="btn btn-primary" onclick="registrarAbono()"><i class="ti ti-cash"></i> Registrar abono</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">Historial de movimientos</div>
+              <div class="timeline" id="dHistorial"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /mainApp -->
+
+<!-- ===== MODAL PRODUCTO ===== -->
+<div class="modal-overlay hidden" id="modalProducto">
+  <div class="modal">
+    <div class="modal-title" id="modalProdTitle">Nuevo producto</div>
+    <div class="input-group"><label>Nombre del producto</label><input id="pNombre" placeholder="Ej: Inca Kola 500ml"/></div>
+    <div class="input-group">
+      <label>Categoría</label>
+      <select id="pCategoria">
+        <option>Bebidas</option><option>Abarrotes</option><option>Snacks</option>
+        <option>Higiene</option><option>Lácteos</option><option>Limpieza</option><option>Otros</option>
+      </select>
+    </div>
+    <div class="input-group"><label>URL Imagen (Opcional)</label><input id="pImg" placeholder="https://..."/></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="input-group"><label>Precio de venta (S/)</label><input type="number" id="pPrecio" placeholder="0.00" step="0.10"/></div>
+      <div class="input-group"><label>Costo (S/)</label><input type="number" id="pCosto" placeholder="0.00" step="0.10"/></div>
+    </div>
+    <div class="input-group"><label>Stock inicial (unidades)</label><input type="number" id="pStock" placeholder="0" min="0"/></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modalProducto')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarProducto()"><i class="ti ti-device-floppy"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL CLIENTE ===== -->
+<div class="modal-overlay hidden" id="modalCliente">
+  <div class="modal">
+    <div class="modal-title">Nuevo cliente con fiado</div>
+    <div class="input-group"><label>Nombre completo</label><input id="cNombre" placeholder="Ej: Rosa Quispe Mamani"/></div>
+    <div class="input-group"><label>Teléfono</label><input id="cTel" placeholder="Ej: 987 654 321"/></div>
+    <div class="input-group"><label>Dirección</label><input id="cDir" placeholder="Ej: Jr. Las Flores 123"/></div>
+    <div class="input-group"><label>Referencia (opcional)</label><input id="cRef" placeholder="Ej: Casa amarilla, frente a la iglesia"/></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modalCliente')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarCliente()"><i class="ti ti-user-plus"></i> Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL CONFIRM ===== -->
+<div class="modal-overlay hidden" id="modalConfirm">
+  <div class="modal" style="width:320px;text-align:center;">
+    <div style="font-size:36px;color:var(--green);margin-bottom:12px;"><i class="ti ti-circle-check"></i></div>
+    <div class="modal-title" id="confirmMsg">Venta registrada</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:18px;" id="confirmSub"></div>
+    <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="closeModal('modalConfirm')">Aceptar</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
