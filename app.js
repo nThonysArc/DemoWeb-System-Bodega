@@ -51,6 +51,7 @@ function initials(n){return n.split(' ').map(w=>w[0]).slice(0,2).join('').toUppe
 // Gen ventas demo
 function initVentas(){
   const today=new Date();
+  const metodosPago = ['Efectivo', 'Yape'];
   for(let d=6;d>=0;d--){
     const fd=new Date(today); fd.setDate(fd.getDate()-d);
     const fds=fd.toISOString().split('T')[0];
@@ -58,7 +59,15 @@ function initVentas(){
     for(let i=0;i<n;i++){
       const p=S.productos[Math.floor(Math.random()*S.productos.length)];
       const cant=Math.floor(Math.random()*4)+1;
-      S.ventas.push({fecha:fds,producto:p.nombre,cantidad:cant,total:parseFloat((p.precio*cant).toFixed(2)),fiado:false});
+      const metodoAleatorio = metodosPago[Math.floor(Math.random()*metodosPago.length)];
+      S.ventas.push({
+        fecha:fds,
+        producto:p.nombre,
+        cantidad:cant,
+        total:parseFloat((p.precio*cant).toFixed(2)),
+        fiado:false,
+        metodo: metodoAleatorio // Agregado método de pago para ventas demo
+      });
     }
   }
 }
@@ -245,6 +254,10 @@ function confirmarVenta(){
   if(!S.ticket.length){alert('El ticket está vacío');return;}
   const hoy=fechaHoy();
   const total=S.ticket.reduce((s,t)=>s+t.total,0);
+  
+  // Obtenemos el método de pago del select
+  const metodoSeleccionado = document.getElementById('metodoPago') ? document.getElementById('metodoPago').value : 'Efectivo';
+
   if(S.fiadoMode){
     const cid=parseInt(document.getElementById('vCliente').value);
     if(!cid){alert('Selecciona un cliente para fiar');return;}
@@ -252,12 +265,21 @@ function confirmarVenta(){
     const desc=S.ticket.map(t=>`${t.nombre} x${t.cant}`).join(', ');
     c.historial.push({fecha:hoy,tipo:'fiado',desc,monto:parseFloat(total.toFixed(2))});
   }
+  
   S.ticket.forEach(t=>{
     const p=S.productos.find(x=>x.id===t.id);
     if(p) p.stock-=t.cant;
-    S.ventas.push({fecha:hoy,producto:t.nombre,cantidad:t.cant,total:t.total,fiado:S.fiadoMode});
+    S.ventas.push({
+      fecha:hoy,
+      producto:t.nombre,
+      cantidad:t.cant,
+      total:t.total,
+      fiado:S.fiadoMode,
+      metodo: S.fiadoMode ? 'Fiado' : metodoSeleccionado // Se registra Yape o Efectivo
+    });
   });
-  const tipo=S.fiadoMode?'a fiado':'al contado';
+  
+  const tipo=S.fiadoMode?'a fiado': `con ${metodoSeleccionado}`;
   limpiarTicket();
   renderInventario();renderStock();renderDashboard();renderFiados();
   if(document.getElementById('vCatalogo')) renderCatalogoVentas(); // Para actualizar stock en tiempo real en la vista
@@ -389,18 +411,29 @@ function renderReporte(tipo){
   if(!sorted.length) tb.innerHTML='<tr><td colspan="3" style="color:#9E9C96;text-align:center;padding:16px;">Sin datos</td></tr>';
   sorted.forEach(([nom,d])=>tb.innerHTML+=`<tr><td>${nom}</td><td>${d.cant}</td><td style="font-weight:600;">${fmtMon(d.total)}</td></tr>`);
 
-  // Detalle
+  // Detalle con badges de método de pago
   const det=document.getElementById('rDetalle');
   det.innerHTML='';
   const vSorted=[...ventas].sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,20);
   if(!vSorted.length) det.innerHTML='<tr><td colspan="5" style="color:#9E9C96;text-align:center;padding:16px;">Sin ventas en este período</td></tr>';
-  vSorted.forEach(v=>det.innerHTML+=`<tr>
-    <td style="font-family:'DM Mono',monospace;font-size:12px;">${fmtFecha(v.fecha)}</td>
-    <td>${v.producto}</td>
-    <td>${v.cantidad}</td>
-    <td style="font-weight:600;">${fmtMon(v.total)}</td>
-    <td>${v.fiado?'<span class="badge badge-red">Fiado</span>':'<span class="badge badge-green">Contado</span>'}</td>
-  </tr>`);
+  vSorted.forEach(v=>{
+    let badgePago = '';
+    if(v.fiado) {
+        badgePago = '<span class="badge badge-red">Fiado</span>';
+    } else if(v.metodo === 'Yape') {
+        badgePago = '<span class="badge" style="background-color:#e0e7ff; color:#3730a3;">📱 Yape</span>';
+    } else {
+        badgePago = '<span class="badge" style="background-color:#d1fae5; color:#065f46;">💵 Efectivo</span>';
+    }
+
+    det.innerHTML+=`<tr>
+      <td style="font-family:'DM Mono',monospace;font-size:12px;">${fmtFecha(v.fecha)}</td>
+      <td>${v.producto}</td>
+      <td>${v.cantidad}</td>
+      <td style="font-weight:600;">${fmtMon(v.total)}</td>
+      <td>${badgePago}</td>
+    </tr>`;
+  });
 }
 
 // ===================== FIADOS =====================
@@ -479,10 +512,11 @@ function registrarAbono(){
 function openModalProducto(){
   S.editProdId=null;
   document.getElementById('modalProdTitle').textContent='Nuevo producto';
-  ['pNombre','pPrecio','pCosto','pStock'].forEach(id=>document.getElementById(id).value='');
+  ['pNombre','pPrecio','pCosto','pStock','pImg'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('pCategoria').value='Bebidas';
   document.getElementById('modalProducto').classList.remove('hidden');
 }
+
 function editProducto(id){
   const p=S.productos.find(x=>x.id===id);
   S.editProdId=id;
@@ -492,26 +526,32 @@ function editProducto(id){
   document.getElementById('pPrecio').value=p.precio;
   document.getElementById('pCosto').value=p.costo;
   document.getElementById('pStock').value=p.stock;
+  document.getElementById('pImg').value = p.img || ''; 
   document.getElementById('modalProducto').classList.remove('hidden');
 }
+
 function guardarProducto(){
   const nom=document.getElementById('pNombre').value.trim();
   const cat=document.getElementById('pCategoria').value;
   const precio=parseFloat(document.getElementById('pPrecio').value)||0;
   const costo=parseFloat(document.getElementById('pCosto').value)||0;
   const stock=parseInt(document.getElementById('pStock').value)||0;
+  const img=document.getElementById('pImg').value.trim();
+
   if(!nom){alert('El nombre es obligatorio');return;}
   if(precio<=0){alert('El precio debe ser mayor a 0');return;}
+  
   if(S.editProdId){
     const p=S.productos.find(x=>x.id===S.editProdId);
-    Object.assign(p,{nombre:nom,cat,precio,costo,stock});
+    Object.assign(p,{nombre:nom,cat,precio,costo,stock,img});
   } else {
-    S.productos.push({id:S.nextProdId++,nombre:nom,cat,precio,costo,stock});
+    S.productos.push({id:S.nextProdId++,nombre:nom,cat,precio,costo,stock,img});
   }
   closeModal('modalProducto');
   renderInventario();renderStock();renderDashboard();
   if(document.getElementById('vCatalogo')) renderVentaForm();
 }
+
 function eliminarProducto(id){
   if(!confirm('¿Eliminar este producto del inventario?')) return;
   S.productos=S.productos.filter(p=>p.id!==id);
@@ -524,6 +564,7 @@ function openModalCliente(){
   ['cNombre','cTel','cDir','cRef'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('modalCliente').classList.remove('hidden');
 }
+
 function guardarCliente(){
   const nom=document.getElementById('cNombre').value.trim();
   if(!nom){alert('El nombre es obligatorio');return;}
@@ -548,6 +589,98 @@ document.addEventListener('click',function(e){
     if(el&&!el.classList.contains('hidden')&&e.target===el) el.classList.add('hidden');
   });
 });
+
+// ===================== BUSCADOR Y CATÁLOGO =====================
+function filtrarCatalogo() {
+  renderCatalogoVentas();
+}
+
+function renderCatalogoVentas() {
+  const container = document.getElementById('vCatalogo');
+  if(!container) return; // Asegura que no falle si no se está en la página correcta
+  container.innerHTML = '';
+  
+  // 1. Obtener el texto del buscador y limpiar espacios
+  const query = (document.getElementById('buscadorProductos')?.value || '').toLowerCase().trim();
+
+  // 2. Filtrar los productos según el nombre o la categoría
+  const productosFiltrados = S.productos.filter(p => 
+    p.nombre.toLowerCase().includes(query) || 
+    p.cat.toLowerCase().includes(query)
+  );
+
+  // 3. Mostrar mensaje si no hay resultados
+  if (productosFiltrados.length === 0) {
+    container.innerHTML = '<div style="padding: 24px; text-align: center; color: var(--text3); width: 100%;">No se encontraron productos para "' + query + '"</div>';
+    return;
+  }
+
+  // 4. Agrupar y renderizar los productos filtrados
+  const categorias = [...new Set(productosFiltrados.map(p => p.cat))];
+
+  categorias.forEach(cat => {
+    const prods = productosFiltrados.filter(p => p.cat === cat);
+    if (prods.length === 0) return;
+
+    let html = `<div class="cat-header">${cat}</div><div class="catalogo-grid">`;
+    
+    prods.forEach(p => {
+      const sinStock = p.stock <= 0;
+      const stockColor = p.stock <= 5 ? 'color: var(--red); font-weight: 600;' : '';
+      
+      const imgSrc = p.img || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.nombre)}&background=F0EEE9&color=5B4FE8&size=150&font-size=0.33`;
+
+      html += `
+      <div class="cat-item ${sinStock ? 'disabled' : ''}" onclick="agregarDesdeCatalogo(${p.id})">
+        <div class="cat-img" style="background-image: url('${imgSrc}')"></div>
+        <div class="cat-info">
+          <div class="cat-nom" title="${p.nombre}">${p.nombre}</div>
+          <div class="cat-precio">${fmtMon(p.precio)}</div>
+          <div class="cat-stock" style="${stockColor}">${p.stock} ud.</div>
+        </div>
+      </div>`;
+    });
+    
+    html += `</div>`;
+    container.innerHTML += html;
+  });
+}
+
+// Función para buscar imágenes en internet (Open Food Facts API)
+async function autoBuscarImagen() {
+  const nombre = document.getElementById('pNombre').value.trim();
+  const inputImg = document.getElementById('pImg');
+  
+  if (!nombre) {
+    alert('Primero escribe el nombre del producto (ej. "Inca Kola") para buscar su imagen.');
+    return;
+  }
+
+  // Desactivar input y dar feedback de que está buscando
+  inputImg.value = 'Buscando en internet...';
+  inputImg.disabled = true;
+
+  try {
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(nombre)}&search_simple=1&action=process&json=1`;
+    const response = await fetch(url);
+    const data = await response.json();
+    
+    const prodConImagen = data.products.find(p => p.image_front_url || p.image_url);
+    
+    if (prodConImagen) {
+      inputImg.value = prodConImagen.image_front_url || prodConImagen.image_url;
+    } else {
+      inputImg.value = '';
+      alert(`No se encontró una imagen pública para "${nombre}". Intenta con un nombre más genérico o pega una URL manualmente.`);
+    }
+  } catch (error) {
+    console.error("Error al buscar imagen:", error);
+    inputImg.value = '';
+    alert('Hubo un error de conexión al buscar la imagen.');
+  } finally {
+    inputImg.disabled = false;
+  }
+}
 
 // ===================== INIT =====================
 initVentas();
